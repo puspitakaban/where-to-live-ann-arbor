@@ -1,0 +1,2 @@
+agency_id,agency_name,agency_url,agency_timezone,agency_lang,agency_phone,agency_fare_url,agency_email
+50158,University of Michigan Transportation Services,https://ltp.umich.edu,America/Detroit,en,(734) 764-7475,,umtransit@umich.edu

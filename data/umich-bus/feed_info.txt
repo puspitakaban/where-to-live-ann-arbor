@@ -1,0 +1,2 @@
+feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date,feed_version
+University of Michigan Transportation Services,https://ltp.umich.edu,en,20260104,20260502,S1000093

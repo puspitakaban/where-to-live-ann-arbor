@@ -1,0 +1,17 @@
+route_id,agency_id,route_short_name,route_long_name,route_desc,route_type,route_url,route_color,route_text_color
+99995,50158,99995,Commencement Charters,,3,,ffffff,000000
+99997,50158,99997,Training route,,3,,ffffff,000000
+99998,50158,99998,Charter Route,,3,,ffffff,000000
+99999,50158,99999,Test Route,,3,,ffffff,000000
+BB,50158,BB,Bursley Baits,Bursley-Baits provides service,3,http://ltp.umich.edu/maps/bursley_baits.pdf,90c987,000000
+CN,50158,CN,Commuter North,The Commuter North begins at C,3,http://ltp.umich.edu/maps/commuter_northbound.pdf,882e72,000000
+CS,50158,CS,Commuter South,The Commuter South begins at G,3,http://ltp.umich.edu/maps/commuter_southbound.pdf,1965b0,000000
+CSX,50158,CSX,Crisler Express,The Crisler Express begins at,3,http://ltp.umich.edu/maps/crisler_express.pdf,777777,000000
+DD,50158,DD,Diag-to-Diag Express,Diag to Diag provides service,3,http://ltp.umich.edu/maps/diag_diag.pdf,f7cb45,000000
+MX,50158,MX,Med Express,MedExpress connects Glazier Wa,3,http://ltp.umich.edu/maps/med_express.pdf,dc050c,000000
+NES,50158,NES,North-East Shuttle,The North-East Shuttle connect,3,https://ltp.umich.edu/wp-content/uploads/north_east_shuttle.pdf,4eb265,000000
+NW,50158,NW,Northwood,Northwood services Central Cam,3,http://ltp.umich.edu/maps/northwood.pdf,ee8026,000000
+NX,50158,NX,Northwood Express,Northwood Express provides ser,3,http://ltp.umich.edu/maps/northwood_express.pdf,a5170e,000000
+OS,50158,OS,Oxford Shuttle,Oxford Shuttle provides servic,3,http://ltp.umich.edu/maps/oxford_shuttle.pdf,7bafde,000000
+WS,50158,WS,Wall Street-NIB,Wall Street-NIB provides servi,3,http://ltp.umich.edu/maps/wall_street.pdf,caaccb,000000
+WX,50158,WX,Wall Street Express,Wall Street Express provides s,3,http://ltp.umich.edu/maps/wall_street.pdf,d9cce3,000000
