@@ -26,41 +26,131 @@
     <div id="map"></div>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
-    document.addEventListener('DOMContentLoaded', function () {
-    const map = L.map('map').setView([42.2808, -83.7430], 15);
+document.addEventListener('DOMContentLoaded', function () {
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+      const map = L.map('map').setView([42.2808, -83.7430], 14);
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
         subdomains: 'abcd',
         maxZoom: 20
-    }).addTo(map);
+      }).addTo(map);
 
-    // Load TheRide routes (blue)
-    fetch('data/theride.geojson')
-        .then(function(res) { return res.json(); })
-        .then(function(data) {
-            L.geoJSON(data, {
-                style: { color: '#1a73e8', weight: 2, opacity: 0.7 }
-            }).addTo(map);
-            console.log('TheRide routes loaded');
-        })
-        .catch(function(e) {
-            console.error('Could not load theride.geojson:', e);
+      // --- Stop icon makers ---
+      function makeIcon(color) {
+        return L.divIcon({
+          className: '',
+          html: `<div style="
+            width:10px;height:10px;
+            background:${color};
+            border:2px solid white;
+            border-radius:50%;
+            box-shadow:0 1px 3px rgba(0,0,0,0.3)
+          "></div>`,
+          iconSize: [10, 10],
+          iconAnchor: [5, 5]
+        });
+      }
+
+      const theRideIcon = makeIcon('#1a73e8');
+      const umichIcon   = makeIcon('#FFCB05');
+
+      // --- All stops stored here for nearest-stop lookup ---
+      let allStops = [];
+
+      function loadStops(url, icon, agency) {
+        fetch(url)
+          .then(function(res) { return res.json(); })
+          .then(function(data) {
+            data.features.forEach(function(f) {
+              const lat = f.geometry.coordinates[1];
+              const lon = f.geometry.coordinates[0];
+              const props = f.properties;
+
+              // store for click lookup
+              allStops.push({ lat, lon, ...props });
+
+              // add marker
+              L.marker([lat, lon], { icon: icon })
+                .bindTooltip(props.stop_name, { direction: 'top', offset: [0, -6] })
+                .addTo(map);
+            });
+            console.log(agency + ' stops loaded: ' + data.features.length);
+          })
+          .catch(function(e) {
+            console.error('Could not load ' + url, e);
+          });
+      }
+
+      loadStops('data/theride_stops.geojson', theRideIcon, 'TheRide');
+      loadStops('data/umich_stops.geojson',   umichIcon,   'UMich');
+
+      // --- Haversine distance in meters ---
+      function haversine(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const toRad = x => x * Math.PI / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a = Math.sin(dLat/2)**2 +
+                  Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2)**2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      }
+
+      // --- Walking time estimate (avg 80m/min) ---
+      function walkingTime(meters) {
+        const mins = Math.round(meters / 80);
+        return mins < 1 ? 'less than 1 min' : mins + ' min';
+      }
+
+      // --- Click handler ---
+      let clickMarker = null;
+
+      map.on('click', function(e) {
+        if (allStops.length === 0) return;
+
+        const { lat, lng } = e.latlng;
+
+        // Find nearest stop
+        let nearest = null;
+        let minDist = Infinity;
+        allStops.forEach(function(stop) {
+          const d = haversine(lat, lng, stop.lat, stop.lon);
+          if (d < minDist) { minDist = d; nearest = stop; }
         });
 
-    // Load UMich routes (maize yellow)
-    fetch('data/umich.geojson')
-        .then(function(res) { return res.json(); })
-        .then(function(data) {
-            L.geoJSON(data, {
-                style: { color: '#FFCB05', weight: 2, opacity: 0.9 }
-            }).addTo(map);
-            console.log('UMich routes loaded');
-        })
-        .catch(function(e) {
-            console.error('Could not load umich.geojson:', e);
-        });
-});
+        // Remove previous click marker
+        if (clickMarker) map.removeLayer(clickMarker);
+
+        const distM   = Math.round(minDist);
+        const walkMin = walkingTime(minDist);
+        const agencyClass = nearest.agency === 'TheRide' ? 'agency-theride' : 'agency-umich';
+
+        const html = `
+          <div class="popup-box">
+            <h3>📍 Nearest Bus Stop</h3>
+            <div class="row"><span class="label">Stop</span><strong>${nearest.stop_name}</strong></div>
+            <div class="row"><span class="label">Agency</span><span class="${agencyClass}">${nearest.agency}</span></div>
+            <div class="row"><span class="label">Distance</span>${distM} m &nbsp;(~${walkMin} walk)</div>
+            ${nearest.routes ? `<div class="routes">🚌 Routes: <strong>${nearest.routes}</strong></div>` : ''}
+          </div>`;
+
+        clickMarker = L.marker([lat, lng], {
+          icon: L.divIcon({
+            className: '',
+            html: `<div style="
+              width:14px;height:14px;
+              background:#ff4444;
+              border:3px solid white;
+              border-radius:50%;
+              box-shadow:0 2px 5px rgba(0,0,0,0.4)
+            "></div>`,
+            iconSize: [14, 14],
+            iconAnchor: [7, 7]
+          })
+        }).addTo(map).bindPopup(html, { maxWidth: 280 }).openPopup();
+      });
+
+    });
     </script>
 </body>
 
