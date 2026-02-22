@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Map</title>
+    <title>Where to Live in Ann Arbor</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         * {
@@ -47,7 +47,7 @@
         }
 
         .sidebar-header {
-            padding: 16px;
+            padding: 14px 16px;
             border-bottom: 1px solid #f0f0f0;
             display: flex;
             align-items: center;
@@ -84,16 +84,32 @@
             padding: 12px 16px;
         }
 
+        /* Section label */
+        .section-label {
+            font-family: sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            margin: 12px 0 6px;
+        }
+
+        .section-label:first-child {
+            margin-top: 0;
+        }
+
+        /* Bus stop cards */
         .nearest-label {
             font-family: sans-serif;
             font-size: 10px;
             color: #e67e00;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
         }
 
         .stop-card {
-            padding: 10px 0;
-            border-bottom: 1px solid #f0f0f0;
+            padding: 6px 0;
+            border-bottom: 1px solid #f5f5f5;
         }
 
         .stop-card:last-child {
@@ -103,16 +119,16 @@
         .stop-name {
             font-family: sans-serif;
             font-weight: 600;
-            font-size: 13px;
+            font-size: 12px;
             color: #1a1a1a;
-            margin-bottom: 3px;
+            margin-bottom: 2px;
         }
 
         .stop-routes {
             font-family: sans-serif;
-            font-size: 11px;
+            font-size: 10px;
             color: #666;
-            margin-bottom: 4px;
+            margin-bottom: 2px;
         }
 
         .stop-routes .theride {
@@ -127,8 +143,87 @@
 
         .stop-dist {
             font-family: sans-serif;
-            font-size: 11px;
+            font-size: 10px;
             color: #999;
+        }
+
+        /* F&B list */
+        .fnb-empty {
+            font-family: sans-serif;
+            font-size: 11px;
+            color: #bbb;
+            font-style: italic;
+        }
+
+        .fnb-item {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 5px 0;
+            border-bottom: 1px solid #f5f5f5;
+        }
+
+        .fnb-item:last-child {
+            border-bottom: none;
+        }
+
+        .fnb-left {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .fnb-name {
+            font-family: sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            color: #1a73e8;
+            text-decoration: none;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: block;
+        }
+
+        .fnb-name:hover {
+            text-decoration: underline;
+        }
+
+        .fnb-type {
+            font-family: sans-serif;
+            font-size: 10px;
+            color: #999;
+            text-transform: capitalize;
+        }
+
+        .fnb-dist {
+            font-family: sans-serif;
+            font-size: 10px;
+            color: #bbb;
+            white-space: nowrap;
+        }
+
+        /* Click hint */
+        .click-hint {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            padding: 6px 16px;
+            font-family: sans-serif;
+            font-size: 12px;
+            color: #666;
+            pointer-events: none;
+            z-index: 999;
+            white-space: nowrap;
+            transition: opacity 0.3s;
+        }
+
+        .click-hint.hidden {
+            opacity: 0;
         }
     </style>
 </head>
@@ -151,57 +246,78 @@
             const sidebar = document.getElementById('sidebar');
             const sidebarBody = document.getElementById('sidebar-body');
             const sidebarClose = document.getElementById('sidebar-close');
+            const clickHint = document.getElementById('click-hint');
 
-
-            const bounds = L.latLngBounds(
-                [42.1736, -83.8621],
-                [42.3443, -83.5428]
-            );
-
+            const bounds = L.latLngBounds([42.1736, -83.8621], [42.3443, -83.5428]);
             const map = L.map('map', {
-                maxBounds: bounds,
-                maxBoundsViscosity: 1.0,
-                minZoom: 12
+                maxBounds: bounds, maxBoundsViscosity: 1.0, minZoom: 12
             }).setView([42.2808, -83.7430], 14);
 
             L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
                 attribution: '&copy; OpenStreetMap &copy; CARTO',
-                subdomains: 'abcd',
-                maxZoom: 20
+                subdomains: 'abcd', maxZoom: 20
             }).addTo(map);
 
-            function makeIcon() {
-                return L.divIcon({
-                    className: '',
-                    html: `<div style="font-size:16px;line-height:1;">🚏</div>`,
-                    iconSize: [20, 20],
-                    iconAnchor: [8, 16]
-                });
-            }
+            // 0.5 miles in meters
+            const RADIUS_M = 804;
 
-            const theRideIcon = makeIcon();
-            const umichIcon = makeIcon();
+            // Bus stop icon
+            const stopIcon = L.divIcon({
+                className: '',
+                html: `<div style="font-size:16px;line-height:1;">🚏</div>`,
+                iconSize: [16, 16], iconAnchor: [8, 16]
+            });
+
+            const fnbIcon = L.divIcon({
+  className: '',
+  html: `<div style="font-size:16px;line-height:1;">🍽️</div>`,
+  iconSize: [16, 16], iconAnchor: [8, 16]
+});
 
             let allStops = [];
+            let allFnb = [];
             let activeMarkers = [];
             let clickMarker = null;
 
-            function loadStops(url, icon, agency) {
+            // Load bus stops
+            function loadStops(url, agency) {
                 fetch(url)
                     .then(function (res) { return res.json(); })
                     .then(function (data) {
                         data.features.forEach(function (f) {
-                            const lat = f.geometry.coordinates[1];
-                            const lon = f.geometry.coordinates[0];
-                            allStops.push({ lat, lon, icon, ...f.properties });
+                            allStops.push({
+                                lat: f.geometry.coordinates[1],
+                                lon: f.geometry.coordinates[0],
+                                ...f.properties
+                            });
                         });
                     })
                     .catch(function (e) { console.error('Could not load ' + url, e); });
             }
 
-            loadStops('data/theride_stops.geojson', theRideIcon, 'TheRide');
-            loadStops('data/umich_stops.geojson', umichIcon, 'UMich');
+            // Load F&B GeoJSON
+            function loadFnb(url) {
+                fetch(url)
+                    .then(function (res) { return res.json(); })
+                    .then(function (data) {
+                        data.features.forEach(function (f) {
+                            if (!f.geometry) return;
+                            allFnb.push({
+                                lat: f.geometry.coordinates[1],
+                                lon: f.geometry.coordinates[0],
+                                ...f.properties
+                            });
+                        });
+                        console.log('F&B loaded: ' + allFnb.length);
+                    })
+                    .catch(function (e) { console.error('Could not load F&B geojson:', e); });
+            }
 
+            loadStops('data/theride_stops.geojson', 'TheRide');
+            loadStops('data/umich_stops.geojson', 'UMich');
+            loadFnb('data/osm_food_drink.geojson');
+
+            // Haversine
             function haversine(lat1, lon1, lat2, lon2) {
                 const R = 6371000;
                 const toRad = x => x * Math.PI / 180;
@@ -214,7 +330,10 @@
             function fmtDist(m) { return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km'; }
             function fmtWalk(m) { const mins = Math.round(m / 80); return mins < 1 ? '<1 min' : mins + ' min walk'; }
 
-            const WALK_5MIN_M = 400;
+            function googleMapsLink(name, lat, lon) {
+                const q = encodeURIComponent(name + ' Ann Arbor MI');
+                return `https://www.google.com/maps/search/?api=1&query=${q}`;
+            }
 
             // Close sidebar
             sidebarClose.addEventListener('click', function () {
@@ -226,23 +345,34 @@
             });
 
             map.on('click', function (e) {
-                if (allStops.length === 0) return;
                 const { lat, lng } = e.latlng;
-                map.setView([lat, lng], 18);
 
-                const withDist = allStops.map(function (stop) {
-                    return Object.assign({}, stop, { dist: haversine(lat, lng, stop.lat, stop.lon) });
+                // ── Bus stops ──
+                const stopsWithDist = allStops.map(function (s) {
+                    return Object.assign({}, s, { dist: haversine(lat, lng, s.lat, s.lon) });
                 }).sort(function (a, b) { return a.dist - b.dist; });
 
-                let candidates = withDist.filter(function (s) { return s.dist <= WALK_5MIN_M; }).slice(0, 3);
-                const isNearest = candidates.length === 0;
-                if (isNearest) candidates = [withDist[0]];
+                let stopCandidates = stopsWithDist.filter(function (s) { return s.dist <= RADIUS_M; }).slice(0, 3);
+                const isNearest = stopCandidates.length === 0;
+                if (isNearest) stopCandidates = [stopsWithDist[0]];
 
-                // Update stop markers
+                // ── F&B ──
+                const fnbWithDist = allFnb.map(function (f) {
+                    return Object.assign({}, f, { dist: haversine(lat, lng, f.lat, f.lon) });
+                }).filter(function (f) { return f.dist <= RADIUS_M; })
+                    .sort(function (a, b) { return a.dist - b.dist; });
+
+                // Update markers — bus stops
                 activeMarkers.forEach(function (m) { map.removeLayer(m); });
                 activeMarkers = [];
-                candidates.forEach(function (s) {
-                    const m = L.marker([s.lat, s.lon], { icon: s.icon }).addTo(map);
+                stopCandidates.forEach(function (s) {
+                    const m = L.marker([s.lat, s.lon], { icon: stopIcon }).addTo(map);
+                    activeMarkers.push(m);
+                });
+
+                // Update markers — FnB
+                fnbWithDist.forEach(function (s) {
+                    const m = L.marker([s.lat, s.lon], { icon: fnbIcon }).addTo(map);
                     activeMarkers.push(m);
                 });
 
@@ -255,11 +385,15 @@
                         iconSize: [14, 14], iconAnchor: [7, 7]
                     })
                 }).addTo(map);
+                map.setView([lat, lng], 16);
 
-                // Build sidebar content
+                // ── Build sidebar ──
                 let html = '';
 
-                candidates.forEach(function (s) {
+                // Bus stops section
+                html += '<div class="section-label">🚌 Bus Stops</div>';
+                if (isNearest) html += '<div class="nearest-label">⚠️ No stops within 0.5 mi — showing nearest</div>';
+                stopCandidates.forEach(function (s) {
                     const agencyCls = s.agency === 'TheRide' ? 'theride' : 'umich';
                     const routeList = s.routes ? s.routes.split(', ').map(function (r) { return 'Route ' + r; }).join(', ') : '';
                     html += `
@@ -270,12 +404,33 @@
             </div>`;
                 });
 
+                // F&B section
+                html += '<div class="section-label">🍽️ Food & Drink</div>';
+                if (fnbWithDist.length === 0) {
+                    html += '<div class="fnb-empty">None found within 0.5 mi</div>';
+                } else {
+                    fnbWithDist.forEach(function (f) {
+                        const name = f.name || 'Unnamed';
+                        const link = googleMapsLink(name, f.lat, f.lon);
+                        const type = (f.amenity || '').replace('_', ' ');
+                        html += `
+              <div class="fnb-item">
+                <div class="fnb-left">
+                  <a class="fnb-name" href="${link}" target="_blank">${name}</a>
+                  <div class="fnb-type">${type}</div>
+                </div>
+                <div class="fnb-dist">${fmtDist(f.dist)}</div>
+              </div>`;
+                    });
+                }
+
                 sidebarBody.innerHTML = html;
                 sidebar.classList.add('open');
                 clickHint.classList.add('hidden');
             });
 
-        });</script>
+        });
+    </script>
 </body>
 
 </html>
